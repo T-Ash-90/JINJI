@@ -37,7 +37,7 @@ JINJI is an intuitive chat interface designed to seamlessly interact with both c
 ## Requirements
 
 - [Ollama](https://ollama.com/) & downloaded LLMs or cloud models *([phi4-mini:3.8b](https://ollama.com/library/phi4-mini) recommended)*
-- Python 3
+- Python 3.13
 - Node.js and npm (for Electron app)
 - Dependencies listed in requirements.txt
 
@@ -60,6 +60,7 @@ python3 -m venv .venv
 3. Install Python dependencies:
 
 ```bash
+source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
