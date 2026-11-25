@@ -3,9 +3,22 @@
 ------------------------- */
 
 import { CONFIG } from './config.js';
-import { history, currentController, inputField, modelSelector, setController } from "./state.js";
-import { setGeneratingState, enableSendButton, stopGeneration, resetContextToggle, scrollToBottom, autoscroll} from "./utils.js";
-import { getContext, appendContext, estimateTokens} from "./context.js";
+import {
+    history,
+    currentController,
+    inputField,
+    modelSelector,
+    setController
+} from "./state.js";
+
+import {
+    setGeneratingState,
+    enableSendButton,
+    stopGeneration,
+    scrollToBottom,
+    autoscroll
+} from "./utils.js";
+
 import { renderMarkdown } from "./markdown.js";
 import { logChatDebug } from "./logs.js";
 
@@ -59,42 +72,9 @@ export async function sendMessage() {
     appendMessage("user", text);
     inputField.value = "";
 
-    let Context = "";
-    let contextFiles = [];
-    const contextToggle = document.getElementById("context-toggle");
-
-    if (contextToggle.checked) {
-        try {
-            Context = await getContext();
-
-            contextFiles = Context.split('\n')
-                .filter(line => line.startsWith('Path:'))
-                .map(line => line.replace('Path: ', '').trim());
-
-        } catch (err) {
-            console.error("Failed to fetch context:", err);
-        }
-
-        const [systemTokens, contextTokens, userTokens] = await Promise.all([
-            estimateTokens(CONFIG.systemPrompt),
-            estimateTokens(Context),
-            estimateTokens(text)
-        ]);
-
-        const tokenInfo = {
-            systemTokens,
-            contextTokens,
-            userTokens,
-            totalTokens: systemTokens + contextTokens + userTokens
-        };
-
-        appendContext(contextFiles, tokenInfo);
-    }
-
     console.log('Sending message:', text);
 
     logChatDebug({
-        context: Context,
         userInput: text,
     });
 
@@ -106,19 +86,12 @@ export async function sendMessage() {
     autoscroll()
 
     let effectiveHistory = [...history];
-
-    if (Context) {
-        effectiveHistory.unshift({
-            role: "system",
-            content: `Here is the code context:\n\n${Context}`,
-        });
-    }
+    
 
     let fullReply = "";
     const controller = new AbortController();
     setController(controller);
     setGeneratingState(true);
-    resetContextToggle();
 
     try {
         const res = await fetch("http://localhost:8000/chat", {

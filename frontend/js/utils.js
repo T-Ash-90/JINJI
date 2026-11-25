@@ -2,25 +2,42 @@
    Utilities
 ------------------------- */
 
-import { inputField, sendButton, stopButton, modelSelector, currentController } from "./state.js";
+import {
+    inputField,
+    sendButton,
+    stopButton,
+    currentController
+} from "./state.js";
+
 import { isModelSelected } from "./models.js";
 
 let autoScrollEnabled = true;
 
+
+// -------------------------
 // Scroll To Bottom
+// -------------------------
 export function scrollToBottom() {
     const chatBox = document.getElementById("chat-box");
+
     if (chatBox) {
         chatBox.scrollTop = chatBox.scrollHeight;
     }
 }
 
+
+// -------------------------
 // Autoscroll
+// -------------------------
 export function autoscroll() {
     const chatBox = document.getElementById("chat-box");
+
     if (!chatBox) return;
 
-    const distanceFromBottom = chatBox.scrollHeight - chatBox.scrollTop - chatBox.clientHeight;
+    const distanceFromBottom =
+        chatBox.scrollHeight -
+        chatBox.scrollTop -
+        chatBox.clientHeight;
 
     if (distanceFromBottom < 10) {
         autoScrollEnabled = true;
@@ -31,27 +48,37 @@ export function autoscroll() {
     }
 }
 
+
+// -------------------------
 // Track Scroll
+// -------------------------
 export function trackScroll() {
     const chatBox = document.getElementById("chat-box");
+
     if (!chatBox) return;
 
     chatBox.addEventListener("scroll", () => {
-        const distanceFromBottom = chatBox.scrollHeight - chatBox.scrollTop - chatBox.clientHeight;
-        if (distanceFromBottom > 10) {
-            autoScrollEnabled = false;
-        } else {
-            autoScrollEnabled = true;
-        }
+        const distanceFromBottom =
+            chatBox.scrollHeight -
+            chatBox.scrollTop -
+            chatBox.clientHeight;
+
+        autoScrollEnabled = distanceFromBottom <= 10;
     });
 }
 
+
+// -------------------------
 // Input Text Utility
+// -------------------------
 export function hasInputText() {
     return inputField.value.trim().length > 0;
 }
 
+
+// -------------------------
 // Update Send Button State
+// -------------------------
 export function updateSendButtonState() {
     const hasModel = isModelSelected();
     const hasText = hasInputText();
@@ -60,38 +87,45 @@ export function updateSendButtonState() {
     sendButton.disabled = !(hasModel && hasText) || isBusy;
 }
 
+
+// -------------------------
 // Set Generating State
+// -------------------------
 export function setGeneratingState(isGenerating) {
     stopButton.disabled = !isGenerating;
     inputField.disabled = isGenerating;
+
     updateSendButtonState();
 }
 
+
+// -------------------------
 // Enable Send Button
+// -------------------------
 export function enableSendButton() {
-    const sendButton = document.getElementById("send-button");
-    if (sendButton) {
-        sendButton.disabled = false;
+    const button = document.getElementById("send-button");
+
+    if (button) {
+        button.disabled = false;
     }
 }
 
+
+// -------------------------
 // Stop Generation
+// -------------------------
 export function stopGeneration() {
-    if (currentController) currentController.abort();
+    if (currentController) {
+        currentController.abort();
+    }
+
     enableSendButton();
 }
 
-// Reset Context Toggle
-export function resetContextToggle() {
-    const toggleEl = document.getElementById("context-toggle");
-    if (toggleEl) {
-        if (toggleEl.checked) {
-            toggleEl.checked = false;
-        }
-    }
-}
 
+// -------------------------
 // Copy To Clipboard
+// -------------------------
 export async function copyToClipboard(text) {
     if (navigator.clipboard && window.isSecureContext) {
         try {
@@ -102,8 +136,8 @@ export async function copyToClipboard(text) {
 
     try {
         const textarea = document.createElement("textarea");
-        textarea.value = text;
 
+        textarea.value = text;
         textarea.style.position = "fixed";
         textarea.style.opacity = "0";
 
@@ -112,9 +146,11 @@ export async function copyToClipboard(text) {
         textarea.select();
 
         const success = document.execCommand("copy");
+
         document.body.removeChild(textarea);
 
         return success;
+
     } catch {
         return false;
     }
