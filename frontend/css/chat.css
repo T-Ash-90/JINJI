@@ -17,6 +17,7 @@
   gap: var(--space-md);
   overflow-y: auto;
   padding: var(--space-lg);
+  padding-top: 56px; /* clearance for the floating theme toggle */
   background-color: var(--color-surface-alt);
 }
 
@@ -51,7 +52,7 @@
 }
 
 .bot-content {
-  background-color: #f1f1f1;
+  background-color: var(--color-bot-bubble);
   padding: 12px;
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);

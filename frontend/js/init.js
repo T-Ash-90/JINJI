@@ -8,8 +8,11 @@ import { sendMessage } from "./chat.js";
 import { copyToClipboard, updateSendButtonState, stopGeneration, trackScroll } from "./utils.js";
 import { loadModels, loadModelDetails, setContextLength, saveLastModel, restoreLastModel, restoreContextLength } from "./models.js";
 
+import { initTheme } from "./theme.js";
+
 // Main Script
 document.addEventListener("DOMContentLoaded", () => {
+    initTheme();
     const elements = {
         inputField: document.getElementById("input"),
         sendButton: document.getElementById("send-button"),
