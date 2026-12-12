@@ -2,7 +2,7 @@
    Chat Logic
 ------------------------- */
 
-import { CONFIG } from './config.js';
+import { CONFIG, API } from './config.js';
 import {
     history,
     currentController,
@@ -13,8 +13,6 @@ import {
 
 import {
     setGeneratingState,
-    enableSendButton,
-    stopGeneration,
     scrollToBottom,
     autoscroll
 } from "./utils.js";
@@ -72,21 +70,14 @@ export async function sendMessage() {
     appendMessage("user", text);
     inputField.value = "";
 
-    console.log('Sending message:', text);
-
-    logChatDebug({
-        userInput: text,
-    });
+    logChatDebug({ userInput: text });
 
     const botDiv = appendMessage(
         "bot",
         `<em class="thinking">JINJI is thinking</em>`
     );
-    scrollToBottom()
-    autoscroll()
-
-    let effectiveHistory = [...history];
-    
+    scrollToBottom();
+    autoscroll();
 
     let fullReply = "";
     const controller = new AbortController();
@@ -94,15 +85,15 @@ export async function sendMessage() {
     setGeneratingState(true);
 
     try {
-        const res = await fetch("http://localhost:8000/chat", {
+        const res = await fetch(API.chat, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 message: text,
-                history: effectiveHistory,
+                history,
                 model,
                 options: {
-                    num_ctx: CONFIG.maxTokens
+                    num_ctx: CONFIG.contextLength
                 }
             }),
             signal: controller.signal,
@@ -110,22 +101,13 @@ export async function sendMessage() {
 
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
-        let firstChunk = true;
 
         while (true) {
             const { done, value } = await reader.read();
             if (done) break;
 
-            const chunk = decoder.decode(value);
-            fullReply += chunk;
-
-            if (firstChunk) {
-                firstChunk = false;
-            }
-
-            const tempDiv = document.createElement("div");
-            tempDiv.innerHTML = renderMarkdown(fullReply);
-            botDiv.innerHTML = tempDiv.innerHTML;
+            fullReply += decoder.decode(value);
+            botDiv.innerHTML = renderMarkdown(fullReply);
 
             autoscroll();
         }
@@ -147,6 +129,5 @@ export async function sendMessage() {
         setGeneratingState(false);
         setController(null);
         inputField.focus();
-        enableSendButton();
     }
 }

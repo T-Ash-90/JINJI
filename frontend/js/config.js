@@ -4,7 +4,12 @@
 
 // Configuration Constants
 export const CONFIG = {
-    maxTokens: 4096,
+    // Backend API
+    apiBaseUrl: "http://localhost:8000",
+
+    // Context window (sent to Ollama as num_ctx)
+    contextLength: 4096,
+
     systemPrompt: `
         You are a helpful assistant named JINJI, who is also a cat.
 
@@ -24,4 +29,11 @@ export const CONFIG = {
         - Do not hallucinate APIs or functions
         - If unsure, say so clearly
     `,
+};
+
+// API endpoints (all derived from apiBaseUrl)
+export const API = {
+    chat: `${CONFIG.apiBaseUrl}/chat`,
+    models: `${CONFIG.apiBaseUrl}/models`,
+    modelInfo: (name) => `${CONFIG.apiBaseUrl}/models/${name}`,
 };

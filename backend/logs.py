@@ -1,11 +1,12 @@
 from datetime import datetime
 import logging
 import re
+import config
 
 # -------------------------
 # Config
 # -------------------------
-DEBUG_OLLAMA = False  # change to True to view all logs
+DEBUG_OLLAMA = config.DEBUG_OLLAMA
 
 # -------------------------
 # Log levels and styles

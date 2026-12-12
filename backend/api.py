@@ -4,12 +4,10 @@ from pydantic import BaseModel, Field
 import subprocess
 import httpx
 import json
+import config
 from logs import log
 
 router = APIRouter()
-
-OLLAMA_URL = "http://localhost:11434/api/chat"
-OLLAMA_CMD = "ollama"
 
 
 # -------------------------
@@ -39,7 +37,7 @@ async def stream_ollama(request: Request, messages, model, options=None):
         async with httpx.AsyncClient(timeout=None) as client:
             async with client.stream(
                 "POST",
-                OLLAMA_URL,
+                config.OLLAMA_CHAT_URL,
                 json=payload
             ) as response:
 
@@ -113,7 +111,7 @@ def list_models():
 
     try:
         result = subprocess.run(
-            [OLLAMA_CMD, "list"],
+            [config.OLLAMA_CMD, "list"],
             capture_output=True,
             text=True,
             check=True
@@ -157,12 +155,14 @@ def list_models():
 # -------------------------
 # Model Info Endpoint
 # -------------------------
+# Sync endpoint: FastAPI runs it in a threadpool,
+# so the subprocess call doesn't block the event loop.
 @router.get("/models/{model_name}")
-async def show_model(model_name: str):
+def show_model(model_name: str):
 
     try:
         result = subprocess.run(
-            [OLLAMA_CMD, "show", model_name],
+            [config.OLLAMA_CMD, "show", model_name],
             capture_output=True,
             text=True,
             check=True

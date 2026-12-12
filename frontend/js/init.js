@@ -2,11 +2,11 @@
    Initialization Script
 ------------------------- */
 
-import { setElements, history, setDefaultPrompt } from "./state.js";
+import { setElements, history } from "./state.js";
 import { CONFIG } from "./config.js";
 import { sendMessage } from "./chat.js";
 import { copyToClipboard, updateSendButtonState, stopGeneration, trackScroll } from "./utils.js";
-import { loadModels, loadModelDetails, setMaxTokens } from "./models.js";
+import { loadModels, loadModelDetails, setContextLength } from "./models.js";
 
 // Main Script
 document.addEventListener("DOMContentLoaded", () => {
@@ -36,10 +36,6 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             updateSendButtonState();
-
-            const previousMessages = history.filter(m => m.role !== "system");
-            history.length = 0;
-            history.push(...previousMessages);
         });
     }
 
@@ -47,24 +43,19 @@ document.addEventListener("DOMContentLoaded", () => {
     const contextLabel = document.getElementById("context-length-label");
 
     if (contextSlider && contextLabel) {
-        contextLabel.textContent = CONFIG.maxTokens;
-        contextSlider.value = CONFIG.maxTokens;
+        contextLabel.textContent = CONFIG.contextLength;
+        contextSlider.value = CONFIG.contextLength;
 
         contextSlider.addEventListener("input", (e) => {
             const value = parseInt(e.target.value, 10);
             contextLabel.textContent = value;
-            setMaxTokens(value);
+            setContextLength(value);
         });
     }
 
     trackScroll();
     setElements(elements);
-    setDefaultPrompt(
-        (CONFIG.systemPrompt && CONFIG.systemPrompt.trim()) ||
-        "You are a helpful assistant."
-    );
     loadModels();
-    console.log("Current maxTokens:", CONFIG.maxTokens);
 
     elements.sendButton.onclick = sendMessage;
     elements.stopButton.onclick = stopGeneration;

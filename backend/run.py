@@ -1,15 +1,14 @@
 import subprocess
 import signal
-import sys
 import threading
 import atexit
 import os
 import requests
 import time
-from logs import process_log_line, setup_logging, log
 import uvicorn
+import config
+from logs import process_log_line, setup_logging, log
 
-OLLAMA_URL = "http://localhost:11434"
 ollama_process = None
 OLLAMA_PIPE = None
 started_ollama = False
@@ -22,7 +21,7 @@ _cleanup_done = False
 # -------------------------
 def is_ollama_running():
     try:
-        requests.get(OLLAMA_URL, timeout=1)
+        requests.get(config.OLLAMA_BASE_URL, timeout=1)
         return True
     except requests.exceptions.RequestException:
         return False
@@ -34,7 +33,7 @@ def start_ollama():
     if os.name == "nt":  # Windows
         creation_flags = subprocess.CREATE_NEW_PROCESS_GROUP
         process = subprocess.Popen(
-            ["ollama", "serve"],
+            [config.OLLAMA_CMD, "serve"],
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
@@ -43,7 +42,7 @@ def start_ollama():
         )
     else:  # Unix / macOS
         process = subprocess.Popen(
-            ["ollama", "serve"],
+            [config.OLLAMA_CMD, "serve"],
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
@@ -54,7 +53,7 @@ def start_ollama():
     OLLAMA_PIPE = process.stdout
     return process
 
-def wait_for_ollama(timeout=20):
+def wait_for_ollama(timeout=config.OLLAMA_STARTUP_TIMEOUT):
     log("Waiting for Ollama to be ready...", "SERVER", "APP")
     for _ in range(timeout):
         if is_ollama_running():
@@ -77,13 +76,13 @@ def stream_ollama_output():
 def start_fastapi():
     global uvicorn_server
     log("Starting FastAPI server...", "SERVER", "APP")
-    config = uvicorn.Config(
+    server_config = uvicorn.Config(
         "server:app",
-        host="127.0.0.1",
-        port=8000,
+        host=config.HOST,
+        port=config.PORT,
         reload=False,
     )
-    uvicorn_server = uvicorn.Server(config)
+    uvicorn_server = uvicorn.Server(server_config)
     threading.Thread(target=uvicorn_server.run, daemon=True).start()
 
 # -------------------------

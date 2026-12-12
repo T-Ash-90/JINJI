@@ -69,19 +69,11 @@ export function trackScroll() {
 
 
 // -------------------------
-// Input Text Utility
-// -------------------------
-export function hasInputText() {
-    return inputField.value.trim().length > 0;
-}
-
-
-// -------------------------
 // Update Send Button State
 // -------------------------
 export function updateSendButtonState() {
     const hasModel = isModelSelected();
-    const hasText = hasInputText();
+    const hasText = inputField.value.trim().length > 0;
     const isBusy = currentController !== null;
 
     sendButton.disabled = !(hasModel && hasText) || isBusy;
@@ -100,18 +92,6 @@ export function setGeneratingState(isGenerating) {
 
 
 // -------------------------
-// Enable Send Button
-// -------------------------
-export function enableSendButton() {
-    const button = document.getElementById("send-button");
-
-    if (button) {
-        button.disabled = false;
-    }
-}
-
-
-// -------------------------
 // Stop Generation
 // -------------------------
 export function stopGeneration() {
@@ -119,7 +99,7 @@ export function stopGeneration() {
         currentController.abort();
     }
 
-    enableSendButton();
+    updateSendButtonState();
 }
 
 
@@ -131,7 +111,7 @@ export async function copyToClipboard(text) {
         try {
             await navigator.clipboard.writeText(text);
             return true;
-        } catch (err) {}
+        } catch {}
     }
 
     try {

@@ -16,11 +16,6 @@ export function setController(controller) {
     currentController = controller;
 }
 
-// Set Default Prompt
-export function setDefaultPrompt(prompt) {
-    CONFIG.systemPrompt = prompt;
-}
-
 // Set Elements
 export function setElements(elements) {
     inputField = elements.inputField;

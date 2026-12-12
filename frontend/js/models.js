@@ -2,14 +2,14 @@
    Models Logic
 ------------------------- */
 
-import { CONFIG } from './config.js';
+import { CONFIG, API } from './config.js';
 import { modelSelector } from "./state.js";
 import { updateSendButtonState } from "./utils.js";
 
 // Load Models
 export async function loadModels() {
     try {
-        const res = await fetch("http://localhost:8000/models");
+        const res = await fetch(API.models);
         const data = await res.json();
 
         modelSelector.innerHTML = "";
@@ -22,30 +22,28 @@ export async function loadModels() {
         modelSelector.appendChild(def);
 
         if (data.status === "ok") {
-            const cloudGroup = document.createElement("optgroup");
-            cloudGroup.label = "Cloud Based Models";
-
-            const localGroup = document.createElement("optgroup");
-            localGroup.label = "Local Models";
+            const groups = {
+                cloud: { label: "Cloud Based Models", node: null },
+                local: { label: "Local Models", node: null },
+            };
 
             data.models.forEach(model => {
+                const group = model.endsWith("cloud") ? groups.cloud : groups.local;
+
+                if (!group.node) {
+                    group.node = document.createElement("optgroup");
+                    group.node.label = group.label;
+                }
+
                 const opt = document.createElement("option");
                 opt.value = model;
                 opt.textContent = model;
-
-                if (model.endsWith("cloud")) {
-                    cloudGroup.appendChild(opt);
-                } else {
-                    localGroup.appendChild(opt);
-                }
+                group.node.appendChild(opt);
             });
 
-            if (cloudGroup.contains(cloudGroup.firstChild) || cloudGroup.children.length > 0) {
-                modelSelector.appendChild(cloudGroup);
-            }
-            if (localGroup.contains(localGroup.firstChild) || localGroup.children.length > 0) {
-                modelSelector.appendChild(localGroup);
-            }
+            Object.values(groups).forEach(({ node }) => {
+                if (node) modelSelector.appendChild(node);
+            });
         }
 
     } catch {
@@ -58,12 +56,11 @@ export async function loadModels() {
 // Load Model Details
 export async function loadModelDetails(modelName) {
     try {
-        const res = await fetch(`http://localhost:8000/models/${modelName}`);
+        const res = await fetch(API.modelInfo(modelName));
         const data = await res.json();
 
         if (data.model_info) {
-            const modelInfoText = data.model_info;
-            const modelInfo = parseModelInfo(modelInfoText);
+            const modelInfo = parseModelInfo(data.model_info);
 
             document.getElementById("architecture").textContent = modelInfo.architecture || "N/A";
             document.getElementById("parameters").textContent = modelInfo.parameters || "N/A";
@@ -71,8 +68,6 @@ export async function loadModelDetails(modelName) {
             document.getElementById("embedding-length").textContent = modelInfo.embeddingLength || "N/A";
             document.getElementById("quantization").textContent = modelInfo.quantization || "N/A";
             document.getElementById("model-details").style.display = "block";
-
-            console.log("Parsed model info:", modelInfo);
         }
     } catch (error) {
         console.error("Error loading model details:", error);
@@ -81,24 +76,25 @@ export async function loadModelDetails(modelName) {
 
 // Parse Model Info
 function parseModelInfo(modelInfoText) {
+    const PREFIXES = {
+        "architecture": "architecture",
+        "parameters": "parameters",
+        "context": "contextLength",
+        "embedding": "embeddingLength",
+        "quantization": "quantization",
+    };
+
     const modelInfo = {};
-    const lines = modelInfoText.split("\n");
 
-    lines.forEach(line => {
+    modelInfoText.split("\n").forEach(line => {
         line = line.trim();
+        if (!line) return;
 
-        if (line.length === 0) return;
-
-        if (line.startsWith("architecture")) {
-            modelInfo.architecture = line.split(/\s+/).slice(1).join(" ").trim();
-        } else if (line.startsWith("parameters")) {
-            modelInfo.parameters = line.split(/\s+/).slice(1).join(" ").trim();
-        } else if (line.startsWith("context")) {
-            modelInfo.contextLength = line.split(/\s+/).slice(1).join(" ").trim().replace(/length/, "");
-        } else if (line.startsWith("embedding")) {
-            modelInfo.embeddingLength = line.split(/\s+/).slice(1).join(" ").trim().replace(/length/, "");
-        } else if (line.startsWith("quantization")) {
-            modelInfo.quantization = line.split(/\s+/).slice(1).join(" ").trim();
+        for (const [prefix, key] of Object.entries(PREFIXES)) {
+            if (line.startsWith(prefix)) {
+                modelInfo[key] = line.split(/\s+/).slice(1).join(" ").trim();
+                break;
+            }
         }
     });
 
@@ -110,8 +106,7 @@ export function isModelSelected() {
     return modelSelector.value && modelSelector.value.trim() !== "";
 }
 
-// Set maxTokens dynamically.
-export function setMaxTokens(value) {
-    CONFIG.maxTokens = value;
-    console.log(`Updated maxTokens to ${CONFIG.maxTokens}`);
+// Set context length dynamically
+export function setContextLength(value) {
+    CONFIG.contextLength = value;
 }
