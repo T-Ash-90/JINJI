@@ -112,6 +112,41 @@ function clearThinkingBubble(botDiv) {
 }
 
 // -------------------------
+// Collapsible Thinking Panel
+// -------------------------
+function buildThinkingDetails(text, { summary = "💭 View thinking" } = {}) {
+    const details = document.createElement("details");
+    details.classList.add("thinking-details");
+
+    const s = document.createElement("summary");
+    s.textContent = summary;
+    details.appendChild(s);
+
+    const body = document.createElement("div");
+    body.className = "thinking-body";
+    body.textContent = text;
+    details.appendChild(body);
+
+    return details;
+}
+
+// Ensures the bot bubble has a persistent answer element,
+// so streaming never wipes the (collapsible) thinking panel.
+function ensureAnswerElement(botDiv) {
+    let el = botDiv.querySelector(".answer");
+
+    if (!el) {
+        clearThinkingBubble(botDiv);
+
+        el = document.createElement("div");
+        el.className = "answer";
+        botDiv.appendChild(el);
+    }
+
+    return el;
+}
+
+// -------------------------
 // Send Message
 // -------------------------
 export async function sendMessage() {
@@ -193,10 +228,22 @@ export async function sendMessage() {
                     appendThinking(evt.text);
                     updateThinkingBubble(botDiv);
                 } else if (evt.type === "content") {
-                    clearThinkingBubble(botDiv);
                     fullReply += evt.text;
 
-                    botDiv.innerHTML = renderMarkdown(fullReply);
+                    // Replace the live bubble with a collapsed panel
+                    // on the first answer token, then stream the answer.
+                    if (botDiv.querySelector(".thinking-live")) {
+                        if (thinkingText) {
+                            botDiv.insertBefore(
+                                buildThinkingDetails(thinkingText),
+                                botDiv.firstChild
+                            );
+                        }
+                        clearThinkingBubble(botDiv);
+                    }
+
+                    const answerEl = ensureAnswerElement(botDiv);
+                    answerEl.innerHTML = renderMarkdown(fullReply);
                 }
 
                 autoscroll();
@@ -204,20 +251,36 @@ export async function sendMessage() {
         }
 
         if (fullReply.trim()) {
-            botDiv.innerHTML = renderMarkdown(fullReply);
-
             history.push({ role: "user", content: text });
             history.push({ role: "assistant", content: fullReply });
-        } else if (thinkingText && !fullReply.trim()) {
-            botDiv.innerHTML = `<p><em>⚠️ The model produced only thinking output.</em></p>`;
+        } else if (thinkingText) {
+            botDiv.innerHTML = "";
+            botDiv.appendChild(buildThinkingDetails(thinkingText, {
+                summary: "💭 JINJI only produced thinking output — view it"
+            }));
         } else {
             botDiv.innerHTML = `<p><em>⚠️ Empty response from model.</em></p>`;
         }
 
     } catch (err) {
         if (err.name === "AbortError") {
-            clearThinkingBubble(botDiv);
-            botDiv.innerHTML += "<p><em>⛔ Generation stopped.</em></p>";
+            if (thinkingText) {
+                const partial = fullReply.trim()
+                    ? renderMarkdown(fullReply)
+                    : "";
+                botDiv.innerHTML = "";
+                botDiv.appendChild(buildThinkingDetails(thinkingText));
+                if (partial) {
+                    const el = document.createElement("div");
+                    el.className = "answer";
+                    el.innerHTML = partial;
+                    botDiv.appendChild(el);
+                }
+                botDiv.innerHTML += "<p><em>⛔ Generation stopped.</em></p>";
+            } else {
+                clearThinkingBubble(botDiv);
+                botDiv.innerHTML += "<p><em>⛔ Generation stopped.</em></p>";
+            }
         } else {
             clearThinkingBubble(botDiv);
             botDiv.innerHTML += "<p><em>⚠️ Error occurred.</em></p>";

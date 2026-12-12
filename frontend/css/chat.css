@@ -121,6 +121,36 @@
   pointer-events: none;
 }
 
+/* Collapsed thinking panel */
+.thinking-details {
+  font-size: 15px;
+  color: var(--color-text-muted, #888);
+  background-color: rgba(109, 74, 255, 0.08);
+  border-left: 3px solid var(--color-primary);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+}
+
+/* When shown above the final answer */
+.thinking-details:not(:last-child) {
+  margin-bottom: 10px;
+}
+
+.thinking-details summary {
+  cursor: pointer;
+  font-style: italic;
+  user-select: none;
+}
+
+.thinking-details .thinking-body {
+  margin-top: 8px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 300px;
+  overflow-y: auto;
+  padding-right: 8px;
+}
+
 @keyframes pulse {
   0% { transform: scale(1.05); }
   50% { transform: scale(1.1); }
