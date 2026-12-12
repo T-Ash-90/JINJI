@@ -109,6 +109,10 @@ function updateThinkingBubble(botDiv) {
 
 function clearThinkingBubble(botDiv) {
     botDiv.querySelector(".thinking-live")?.remove();
+    // Retire the "JINJI is thinking" fallback placeholder too —
+    // it must not survive into the answer (non-thinking models
+    // never create .thinking-live, so this is their only cleanup).
+    botDiv.querySelector("em.thinking")?.remove();
 }
 
 // -------------------------
