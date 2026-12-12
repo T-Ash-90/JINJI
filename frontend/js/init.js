@@ -6,7 +6,7 @@ import { setElements, history } from "./state.js";
 import { CONFIG } from "./config.js";
 import { sendMessage } from "./chat.js";
 import { copyToClipboard, updateSendButtonState, stopGeneration, trackScroll } from "./utils.js";
-import { loadModels, loadModelDetails, setContextLength } from "./models.js";
+import { loadModels, loadModelDetails, setContextLength, saveLastModel, restoreLastModel, restoreContextLength } from "./models.js";
 
 // Main Script
 document.addEventListener("DOMContentLoaded", () => {
@@ -36,6 +36,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             updateSendButtonState();
+            saveLastModel(selectedModel);
         });
     }
 
@@ -43,6 +44,15 @@ document.addEventListener("DOMContentLoaded", () => {
     const contextLabel = document.getElementById("context-length-label");
 
     if (contextSlider && contextLabel) {
+        const savedContextLength = restoreContextLength();
+        if (
+            savedContextLength &&
+            savedContextLength >= contextSlider.min &&
+            savedContextLength <= contextSlider.max
+        ) {
+            CONFIG.contextLength = savedContextLength;
+        }
+
         contextLabel.textContent = CONFIG.contextLength;
         contextSlider.value = CONFIG.contextLength;
 
@@ -55,7 +65,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     trackScroll();
     setElements(elements);
-    loadModels();
+    loadModels().then(restoreLastModel);
 
     elements.sendButton.onclick = sendMessage;
     elements.stopButton.onclick = stopGeneration;

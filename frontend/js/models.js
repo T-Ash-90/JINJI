@@ -106,7 +106,63 @@ export function isModelSelected() {
     return modelSelector.value && modelSelector.value.trim() !== "";
 }
 
+// Remember Last Model
+const LAST_MODEL_KEY = "jinji.lastModel";
+
+export function saveLastModel(name) {
+    try {
+        if (name) {
+            localStorage.setItem(LAST_MODEL_KEY, name);
+        } else {
+            localStorage.removeItem(LAST_MODEL_KEY);
+        }
+    } catch {} // storage unavailable — selection still works, just not remembered
+}
+
+// Restore Last Model
+export function restoreLastModel() {
+    let saved;
+    try {
+        saved = localStorage.getItem(LAST_MODEL_KEY);
+    } catch {
+        return; // storage unavailable — stay on default
+    }
+    if (!saved) return;
+
+    const exists = [...modelSelector.options].some(o => o.value === saved);
+    if (!exists) {
+        localStorage.removeItem(LAST_MODEL_KEY);
+        return;
+    }
+
+    modelSelector.value = saved;
+
+    const details = document.getElementById("model-details");
+    if (details) {
+        details.style.display = "block";
+    }
+
+    loadModelDetails(saved);
+    updateSendButtonState();
+}
+
 // Set context length dynamically
 export function setContextLength(value) {
     CONFIG.contextLength = value;
+    try {
+        localStorage.setItem(CONTEXT_LENGTH_KEY, value);
+    } catch {} // storage unavailable — context still applies, just not remembered
+}
+
+// Restore saved context length
+const CONTEXT_LENGTH_KEY = "jinji.contextLength";
+
+export function restoreContextLength() {
+    try {
+        const saved = parseInt(localStorage.getItem(CONTEXT_LENGTH_KEY), 10);
+        if (!saved) return null;
+        return saved;
+    } catch {
+        return null;
+    }
 }
