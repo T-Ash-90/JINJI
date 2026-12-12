@@ -27,6 +27,9 @@ PID_FILE = Path.home() / ".cache" / "JINJI" / "backend.pid"
 # -------------------------
 def port_is_free(host, port):
     probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    # Match real-server semantics: TIME_WAIT leftovers from a previous
+    # session don't block binding, so they must not count as "busy".
+    probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
         probe.bind((host, port))
         return True
