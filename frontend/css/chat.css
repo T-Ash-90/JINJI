@@ -73,8 +73,11 @@
   animation: ellipsis 1.5s infinite;
 }
 
-/* Live thinking bubble (real-time reasoning) */
+/* Live thinking bubble (fixed size, text scrolls by) */
 .thinking-live {
+  position: relative;
+  height: 72px;                 /* fixed — no layout jumping */
+  overflow: hidden;
   display: flex;
   align-items: flex-start;
   gap: var(--space-sm);
@@ -91,9 +94,31 @@
   opacity: 0.8;
 }
 
+/* Bottom-anchored window onto the reasoning tail:
+   new text appears at the bottom, old text slides up and out */
 .thinking-live .thinking-text {
+  position: absolute;
+  bottom: 10px;
+  left: 38px;
+  right: 12px;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+/* Fade out the top edge so lines dissolve instead of clipping hard */
+.thinking-live::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 24px;
+  background: linear-gradient(
+    to bottom,
+    rgba(109, 74, 255, 0.08),
+    transparent
+  );
+  pointer-events: none;
 }
 
 @keyframes pulse {

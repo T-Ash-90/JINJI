@@ -55,7 +55,17 @@ export function appendMessage(role, text) {
     }
 }
 
+// -------------------------
 // Transient Thinking Bubble
+// -------------------------
+let thinkingLines = [];
+let thinkingCurrentLine = "";
+
+function resetThinking() {
+    thinkingLines = [];
+    thinkingCurrentLine = "";
+}
+
 function ensureThinkingBubble(botDiv) {
     let bubble = botDiv.querySelector(".thinking-live");
 
@@ -70,18 +80,40 @@ function ensureThinkingBubble(botDiv) {
     return bubble;
 }
 
-function updateThinkingBubble(botDiv, thinkingText) {
-    const bubble = ensureThinkingBubble(botDiv);
+function appendThinking(chunk) {
+    const parts = (thinkingCurrentLine + chunk).split("\n");
+    thinkingCurrentLine = parts.pop();
 
+    thinkingLines.push(...parts);
+    if (thinkingLines.length > 50) {
+        thinkingLines = thinkingLines.slice(-50);
+    }
+}
+
+// Render only whole lines: drop complete lines from the top
+// until the text fits — never crops a line mid-way.
+function updateThinkingBubble(botDiv) {
+    const bubble = ensureThinkingBubble(botDiv);
     const el = bubble.querySelector(".thinking-text");
-    el.textContent = `[ ${thinkingText} ]`;
+
+    let lines = [...thinkingLines];
+    if (thinkingCurrentLine) lines.push(thinkingCurrentLine);
+
+    el.textContent = lines.join("\n");
+
+    while (lines.length > 1 && el.scrollHeight > el.clientHeight + 2) {
+        lines.shift();
+        el.textContent = lines.join("\n");
+    }
 }
 
 function clearThinkingBubble(botDiv) {
     botDiv.querySelector(".thinking-live")?.remove();
 }
 
+// -------------------------
 // Send Message
+// -------------------------
 export async function sendMessage() {
     if (!history.length || history[0].role !== "system") {
         history.unshift({ role: "system", content: CONFIG.systemPrompt });
@@ -108,6 +140,8 @@ export async function sendMessage() {
     let thinkingText = "";
     let fullReply = "";
     let buffer = "";
+
+    resetThinking();
 
     const controller = new AbortController();
     setController(controller);
@@ -156,8 +190,8 @@ export async function sendMessage() {
                 if (evt.type === "thinking") {
                     thinkingText += evt.text;
 
-                    const thinkingTail = thinkingText.slice(-180).trim();
-                    updateThinkingBubble(botDiv, thinkingTail);
+                    appendThinking(evt.text);
+                    updateThinkingBubble(botDiv);
                 } else if (evt.type === "content") {
                     clearThinkingBubble(botDiv);
                     fullReply += evt.text;
