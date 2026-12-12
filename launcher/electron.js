@@ -4,6 +4,7 @@ const path = require('path');
 const http = require('http');
 
 let backendProcess;
+let backendStopping = false;
 let mainWindow;
 
 // -------------------------
@@ -25,16 +26,26 @@ function startBackend() {
     detached: true,
   });
 
-  backendProcess.on('close', (code) => {
+  // Crash detection: if the backend dies on its own, surface it.
+  backendProcess.on('exit', (code) => {
     console.log(`Backend exited with code ${code}`);
+    if (code !== 0 && code !== null && !backendStopping) {
+      dialog.showErrorBox(
+        'JINJI backend crashed',
+        `The backend exited unexpectedly (code ${code}).\n` +
+        'A previous JINJI instance may still be holding port 8000.\n' +
+        'Try: lsof -i:8000 and kill the stale process.'
+      );
+    }
   });
 }
 
 // -------------------------
-// Stop backend (kill full process tree)
+// Stop backend (kill full process tree, once)
 // -------------------------
 function stopBackend() {
-  if (!backendProcess) return;
+  if (!backendProcess || backendStopping) return;
+  backendStopping = true;
 
   console.log('Stopping backend...');
   try {
@@ -49,19 +60,42 @@ function stopBackend() {
 }
 
 // -------------------------
-// Poll backend readiness
+// Poll backend readiness — only trust OUR backend,
+// verified via /status, so a stale orphan on port 8000
+// is not mistaken for a successful start.
 // -------------------------
 function waitForBackend(url, timeout = 30000, interval = 500) {
   const startTime = Date.now();
-  return new Promise((resolve, reject) => {
-    const check = () => {
-      http.get(url, () => resolve(true)).on('error', () => {
-        if (Date.now() - startTime > timeout) {
-          reject(new Error('Backend did not start in time'));
-        } else {
-          setTimeout(check, interval);
+
+  const getStatus = () => new Promise((resolve) => {
+    http.get(`${url}/status`, (res) => {
+      let body = '';
+      res.on('data', (chunk) => (body += chunk));
+      res.on('end', () => {
+        try {
+          const parsed = JSON.parse(body);
+          resolve(parsed.app === 'JINJI' ? parsed : null);
+        } catch {
+          resolve(null);
         }
       });
+    }).on('error', () => resolve(null));
+  });
+
+  return new Promise((resolve, reject) => {
+    const check = async () => {
+      const status = await getStatus();
+      if (status && backendProcess && status.pid === backendProcess.pid) {
+        resolve(status);
+      } else if (Date.now() - startTime > timeout) {
+        reject(new Error(
+          status
+            ? 'Another JINJI backend is already running on port 8000'
+            : 'Backend did not start in time'
+        ));
+      } else {
+        setTimeout(check, interval);
+      }
     };
     check();
   });
@@ -101,18 +135,23 @@ app.whenReady().then(async () => {
     mainWindow.loadURL('http://127.0.0.1:8000');
   } catch (err) {
     console.error(err);
-    dialog.showErrorBox('Jinji failed to start', String(err));
+    dialog.showErrorBox('JINJI failed to start', String(err));
     stopBackend();
     app.quit();
   }
 });
 
 app.on('window-all-closed', () => {
-  stopBackend();
   if (process.platform !== 'darwin') app.quit();
 });
 
-app.on('before-quit', () => stopBackend());
+app.on('will-quit', () => stopBackend());
 
-process.on('SIGINT', stopBackend);
-process.on('SIGTERM', stopBackend);
+process.on('SIGINT', () => {
+  stopBackend();
+  app.quit();
+});
+process.on('SIGTERM', () => {
+  stopBackend();
+  app.quit();
+});

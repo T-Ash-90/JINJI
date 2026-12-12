@@ -2,11 +2,13 @@ import subprocess
 import signal
 import threading
 import atexit
+import socket
 import os
 import requests
 import time
 import uvicorn
 import config
+from pathlib import Path
 from logs import process_log_line, setup_logging, log
 
 ollama_process = None
@@ -15,6 +17,88 @@ started_ollama = False
 uvicorn_server = None
 stop_event = threading.Event()
 _cleanup_done = False
+
+# Name tag: "I am the backend, my number is X"
+PID_FILE = Path.home() / ".cache" / "JINJI" / "backend.pid"
+
+
+# -------------------------
+# Port / orphan helpers
+# -------------------------
+def port_is_free(host, port):
+    probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        probe.bind((host, port))
+        return True
+    except OSError:
+        return False
+    finally:
+        probe.close()
+
+def process_alive(pid):
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+def is_jinji_backend(pid):
+    try:
+        r = requests.get(
+            f"http://{config.HOST}:{config.PORT}/status",
+            timeout=1
+        )
+        data = r.json()
+        return data.get("app") == "JINJI" and data.get("pid") == pid
+    except Exception:
+        return False
+
+def kill_stale_backend():
+    """Remove a leftover JINJI backend identified by the PID file.
+    Returns True only if we actually reclaimed the port."""
+    try:
+        pid = int(PID_FILE.read_text().strip())
+    except (OSError, ValueError):
+        return False
+
+    if not process_alive(pid):
+        # Died before cleaning up — just remove the name tag
+        PID_FILE.unlink(missing_ok=True)
+        return False
+
+    if not is_jinji_backend(pid):
+        # Alive, but not verifiably our stale backend — hands off
+        return False
+
+    log(f"Stale JINJI backend found (pid {pid}) — removing it", "INFO", "APP")
+
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except OSError:
+        pass
+
+    # Polite window first, then force
+    for _ in range(20):
+        if port_is_free(config.HOST, config.PORT):
+            break
+        time.sleep(0.25)
+
+    if not port_is_free(config.HOST, config.PORT) and process_alive(pid):
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except OSError:
+            pass
+
+    # Wait for the OS to hand the port back
+    for _ in range(20):
+        if port_is_free(config.HOST, config.PORT):
+            break
+        time.sleep(0.25)
+
+    PID_FILE.unlink(missing_ok=True)
+    return True
 
 # -------------------------
 # Ollama helpers
@@ -102,6 +186,9 @@ def cleanup():
         log("Stopping FastAPI...", "SERVER", "APP")
         uvicorn_server.should_exit = True
 
+    # Remove our name tag on any clean shutdown
+    PID_FILE.unlink(missing_ok=True)
+
     # Stop Ollama if we started it
     if started_ollama and ollama_process:
         log("Stopping Ollama (owned by this process)...", "SERVER", "APP")
@@ -137,6 +224,24 @@ atexit.register(cleanup)
 # -------------------------
 if __name__ == "__main__":
     setup_logging()
+
+    # Self-healing pre-flight: if the port is busy, try to
+    # reclaim it from a stale JINJI backend before giving up.
+    if not port_is_free(config.HOST, config.PORT):
+        if not kill_stale_backend():
+            log(
+                f"Port {config.PORT} in use by another program — "
+                "cannot start",
+                "ERROR",
+                "APP"
+            )
+            raise SystemExit(1)
+        log(f"Port {config.PORT} reclaimed.", "INFO", "APP")
+
+    # Write our name tag
+    PID_FILE.parent.mkdir(parents=True, exist_ok=True)
+    PID_FILE.write_text(str(os.getpid()))
+
     try:
         if not is_ollama_running():
             ollama_process = start_ollama()

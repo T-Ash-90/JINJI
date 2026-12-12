@@ -1,8 +1,12 @@
+from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 import config
 from api import router
+
+# Project root = parent of backend/
+ROOT = Path(__file__).resolve().parent.parent
 
 app = FastAPI()
 
@@ -18,5 +22,12 @@ app.add_middleware(
 )
 
 app.include_router(router)
-app.mount("/assets", StaticFiles(directory="frontend/assets"), name="assets")
-app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")
+
+
+@app.get("/status")
+def status():
+    return {"app": "JINJI", "pid": __import__("os").getpid()}
+
+
+app.mount("/assets", StaticFiles(directory=ROOT / "frontend" / "assets"), name="assets")
+app.mount("/", StaticFiles(directory=ROOT / "frontend", html=True), name="frontend")
