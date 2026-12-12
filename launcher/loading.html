@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jinji</title>
+  <style>
+    body {
+      margin: 0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background: #fff;
+      font-family: 'Helvetica', Arial, sans-serif;
+    }
+
+    #logo {
+      width: 100px;
+      height: auto;
+      margin-bottom: 24px;
+    }
+
+    .loading {
+      font-size: 20px;
+      font-weight: bold;
+      margin-bottom: 20px;
+    }
+
+    .progress-track {
+      width: 260px;
+      height: 6px;
+      background: #e0e0e0;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      width: 40%;
+      height: 100%;
+      background: #6d4aff;
+      border-radius: 3px;
+      animation: slide 1.2s ease-in-out infinite;
+    }
+
+    @keyframes slide {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(350%); }
+    }
+  </style>
+</head>
+<body>
+  <img src="../frontend/assets/images/jinji.png" id="logo">
+  <div class="loading">Starting Jinji...</div>
+  <div class="progress-track"><div class="progress-bar"></div></div>
+</body>
+</html>

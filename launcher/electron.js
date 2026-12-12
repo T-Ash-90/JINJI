@@ -1,10 +1,9 @@
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, dialog } = require('electron');
 const { spawn, execSync } = require('child_process');
 const path = require('path');
 const http = require('http');
 
 let backendProcess;
-let splashWindow;
 let mainWindow;
 
 // -------------------------
@@ -69,57 +68,40 @@ function waitForBackend(url, timeout = 30000, interval = 500) {
 }
 
 // -------------------------
-// Create main window
+// Create main window (shows loading state)
 // -------------------------
 function createMainWindow() {
   mainWindow = new BrowserWindow({
-      width: 1200,
-      height: 800,
-      webPreferences: {
-          nodeIntegration: false,
-          contextIsolation: true,
-          webSecurity: true
-      },
+    width: 1200,
+    height: 800,
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+      webSecurity: true,
+    },
     icon: path.join(__dirname, '../frontend/assets/images/jinji.png'),
   });
 
-  mainWindow.loadURL('http://127.0.0.1:8000');
+  // Load local loading page first, swap to backend once ready
+  mainWindow.loadFile(path.join(__dirname, 'loading.html'));
   mainWindow.on('closed', () => stopBackend());
-}
-
-// -------------------------
-// Create splash window
-// -------------------------
-function createSplashWindow() {
-  splashWindow = new BrowserWindow({
-    width: 400,
-    height: 200,
-    frame: false,
-    alwaysOnTop: true,
-    transparent: true,
-    center: true,
-    icon: path.join(__dirname, '../frontend/assets/images/jinji.png'),
-  });
-
-  splashWindow.loadFile(path.join(__dirname, 'splash.html'));
 }
 
 // -------------------------
 // App lifecycle
 // -------------------------
 app.whenReady().then(async () => {
-  createSplashWindow();
   startBackend();
+  createMainWindow();
 
   try {
     console.log('Waiting for backend to be ready...');
     await waitForBackend('http://127.0.0.1:8000');
-    console.log('Backend ready. Launching main window...');
-
-    splashWindow.close();
-    createMainWindow();
+    console.log('Backend ready.');
+    mainWindow.loadURL('http://127.0.0.1:8000');
   } catch (err) {
     console.error(err);
+    dialog.showErrorBox('Jinji failed to start', String(err));
     stopBackend();
     app.quit();
   }
