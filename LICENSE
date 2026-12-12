@@ -14,7 +14,7 @@ furnished to do so, subject to the following conditions:
    in all copies or substantial portions of the Software.
 
 2. The following included third-party libraries retain their
-   original license notices:
+   original license notices (see /vendor-licenses):
 
    - marked v15.0.12 | MIT License
      © Christopher Jeffrey
