@@ -4,8 +4,8 @@
 
 // Configuration Constants
 export const CONFIG = {
-    // Backend API
-    apiBaseUrl: "http://localhost:8000",
+    // Backend API (relative — served from the same origin, avoids CORS)
+    apiBaseUrl: "",
 
     // Context window (sent to Ollama as num_ctx)
     contextLength: 4096,

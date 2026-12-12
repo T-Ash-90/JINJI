@@ -55,6 +55,32 @@ export function appendMessage(role, text) {
     }
 }
 
+// Transient Thinking Bubble
+function ensureThinkingBubble(botDiv) {
+    let bubble = botDiv.querySelector(".thinking-live");
+
+    if (!bubble) {
+        bubble = document.createElement("div");
+        bubble.classList.add("thinking-live");
+        bubble.innerHTML = `<span class="thinking-icon">💭</span><span class="thinking-text"></span>`;
+        botDiv.innerHTML = "";
+        botDiv.appendChild(bubble);
+    }
+
+    return bubble;
+}
+
+function updateThinkingBubble(botDiv, thinkingText) {
+    const bubble = ensureThinkingBubble(botDiv);
+
+    const el = bubble.querySelector(".thinking-text");
+    el.textContent = `[ ${thinkingText} ]`;
+}
+
+function clearThinkingBubble(botDiv) {
+    botDiv.querySelector(".thinking-live")?.remove();
+}
+
 // Send Message
 export async function sendMessage() {
     if (!history.length || history[0].role !== "system") {
@@ -79,7 +105,10 @@ export async function sendMessage() {
     scrollToBottom();
     autoscroll();
 
+    let thinkingText = "";
     let fullReply = "";
+    let buffer = "";
+
     const controller = new AbortController();
     setController(controller);
     setGeneratingState(true);
@@ -99,6 +128,10 @@ export async function sendMessage() {
             signal: controller.signal,
         });
 
+        if (!res.ok || !res.body) {
+            throw new Error(`HTTP ${res.status}`);
+        }
+
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
 
@@ -106,10 +139,34 @@ export async function sendMessage() {
             const { done, value } = await reader.read();
             if (done) break;
 
-            fullReply += decoder.decode(value);
-            botDiv.innerHTML = renderMarkdown(fullReply);
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split("\n");
+            buffer = lines.pop();
 
-            autoscroll();
+            for (const line of lines) {
+                if (!line.trim()) continue;
+
+                let evt;
+                try {
+                    evt = JSON.parse(line);
+                } catch {
+                    continue;
+                }
+
+                if (evt.type === "thinking") {
+                    thinkingText += evt.text;
+
+                    const thinkingTail = thinkingText.slice(-180).trim();
+                    updateThinkingBubble(botDiv, thinkingTail);
+                } else if (evt.type === "content") {
+                    clearThinkingBubble(botDiv);
+                    fullReply += evt.text;
+
+                    botDiv.innerHTML = renderMarkdown(fullReply);
+                }
+
+                autoscroll();
+            }
         }
 
         if (fullReply.trim()) {
@@ -117,12 +174,18 @@ export async function sendMessage() {
 
             history.push({ role: "user", content: text });
             history.push({ role: "assistant", content: fullReply });
+        } else if (thinkingText && !fullReply.trim()) {
+            botDiv.innerHTML = `<p><em>⚠️ The model produced only thinking output.</em></p>`;
+        } else {
+            botDiv.innerHTML = `<p><em>⚠️ Empty response from model.</em></p>`;
         }
 
     } catch (err) {
         if (err.name === "AbortError") {
+            clearThinkingBubble(botDiv);
             botDiv.innerHTML += "<p><em>⛔ Generation stopped.</em></p>";
         } else {
+            clearThinkingBubble(botDiv);
             botDiv.innerHTML += "<p><em>⚠️ Error occurred.</em></p>";
         }
     } finally {

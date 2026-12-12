@@ -73,6 +73,29 @@
   animation: ellipsis 1.5s infinite;
 }
 
+/* Live thinking bubble (real-time reasoning) */
+.thinking-live {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  font-size: 15px;
+  font-style: italic;
+  color: var(--color-text-muted, #888);
+  background-color: rgba(109, 74, 255, 0.08);
+  border-left: 3px solid var(--color-primary);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+}
+
+.thinking-icon {
+  opacity: 0.8;
+}
+
+.thinking-live .thinking-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 @keyframes pulse {
   0% { transform: scale(1.05); }
   50% { transform: scale(1.1); }

@@ -27,21 +27,53 @@ async def stream_ollama(request: Request, messages, model, options=None):
     payload = {
         "model": model,
         "messages": messages,
-        "stream": True
+        "stream": True,
+        "think": True
     }
 
     if options:
         payload["options"] = options
 
+    yielded = False
+
     try:
         async with httpx.AsyncClient(timeout=None) as client:
-            async with client.stream(
-                "POST",
-                config.OLLAMA_CHAT_URL,
-                json=payload
-            ) as response:
+            while True:
+                response = await client.send(
+                    client.build_request(
+                        "POST",
+                        config.OLLAMA_CHAT_URL,
+                        json=payload
+                    ),
+                    stream=True
+                )
 
-                response.raise_for_status()
+                if response.status_code >= 400:
+                    body = (await response.aread()).decode(errors="replace")
+                    await response.aclose()
+
+                    # Fallback: model rejected "think" up front
+                    if (
+                        response.status_code == 400
+                        and not yielded
+                        and "think" in payload
+                    ):
+                        log(
+                            "Thinking not supported — retrying without it",
+                            "INFO",
+                            "CHAT"
+                        )
+                        payload.pop("think")
+                        continue
+
+                    log(
+                        f"Ollama HTTP {response.status_code}: {body}",
+                        "ERROR",
+                        "CHAT"
+                    )
+                    break
+
+                retry_after_error = False
 
                 async for line in response.aiter_lines():
                     if await request.is_disconnected():
@@ -50,21 +82,52 @@ async def stream_ollama(request: Request, messages, model, options=None):
                             "INFO",
                             "CHAT"
                         )
-                        break
+                        return
 
                     if not line:
                         continue
 
                     try:
                         data = json.loads(line)
-
-                        if "message" in data:
-                            content = data["message"].get("content", "")
-                            if content:
-                                yield content
-
                     except json.JSONDecodeError:
                         continue
+
+                    if "error" in data:
+                        # Fallback: mid-stream "does not support thinking"
+                        if (
+                            not yielded
+                            and "think" in payload
+                            and "thinking" in str(data["error"]).lower()
+                        ):
+                            retry_after_error = True
+                            break
+
+                        log(f"Ollama error: {data['error']}", "ERROR", "CHAT")
+                        break
+
+                    msg = data.get("message") or {}
+
+                    if msg.get("thinking"):
+                        yielded = True
+                        yield json.dumps({
+                            "type": "thinking",
+                            "text": msg["thinking"]
+                        }) + "\n"
+
+                    if msg.get("content"):
+                        yielded = True
+                        yield json.dumps({
+                            "type": "content",
+                            "text": msg["content"]
+                        }) + "\n"
+
+                await response.aclose()
+
+                if retry_after_error:
+                    payload.pop("think")
+                    continue
+
+                break
 
     except httpx.RequestError as e:
         log(f"HTTPX error: {e}", "ERROR", "CHAT")
@@ -99,7 +162,7 @@ async def chat(req: ChatRequest, request: Request):
             req.model,
             req.options
         ),
-        media_type="text/plain"
+        media_type="application/x-ndjson"
     )
 
 
